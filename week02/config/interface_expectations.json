@@ -1,0 +1,21 @@
+{
+    "CSR1kv": {
+        "GigabitEthernet1": {
+            "status": "up",
+            "proto": "up"
+        },
+        "GigabitEthernet2": {
+            "status": "administratively down",
+            "proto": "down"
+        },
+        "GigabitEthernet3": {
+            "status": "up",
+            "proto": "up"
+        },
+        "GigabitEthernet5": {
+            "status": "up",
+            "proto": "up"
+        }
+    }
+
+}
