@@ -1,165 +1,252 @@
+
+"""Sequential multi-router Cisco SSH collector."""
+
 import argparse
 import json
+import os
+
 from getpass import getpass
-from logging import Logger
 from pathlib import Path
 from time import sleep
+
 from netmiko.exceptions import (
     NetmikoAuthenticationException,
     NetmikoTimeoutException,
     ReadTimeout,
 )
+
 from .inventory import load_json_file
 from .logging_config import configure_logging
-from .ssh_client import collect_router_data
+from .ssh_client import (
+    COLLECTION_COMMANDS,
+    collect_router_data,
+)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+
 def parse_arguments():
     parser = argparse.ArgumentParser(
-        description="Multi-router SSH collector"
+        description="Multi-router Cisco collector"
     )
-
     parser.add_argument("--username", required=True)
     parser.add_argument("--verbose", action="store_true")
-
     return parser.parse_args()
 
-def build_connection(router, username, password):
-    return { 
-        "device_type": "cisco_ios",
+
+def build_connection(router, username, password, enable_password):
+    return {
+        "device_type": router.get("device_type", "cisco_ios"),
         "host": router["host"],
         "username": username,
         "password": password,
-        "secret": password,
-        "conn_timeout": 10,      
+        "secret": enable_password,
+        "conn_timeout": 10,
     }
 
-def build_results(router,status,attempt, data=None, error=None, error_type=None):
-    results = {
+
+def build_result(
+    router, status, attempt,
+    data=None, error_type=None, error=None
+):
+    result = {
         "hostname": router["hostname"],
-        "site": router["site"],
+        "site": router.get("site", "UNKNOWN"),
         "host": router["host"],
         "status": status,
         "attempt": attempt,
     }
+
     if data is not None:
-        results["data"] = data
-    if error is not None:
-        results["error"] = error
+        result["data"] = data
+
     if error_type is not None:
-        results["error_type"] = error_type
-    return results
+        result["error_type"] = error_type
 
-def collect_one_router(router, username, password, commands, logger, max_attempts=3, retry_delay=2):
-    device = build_connection(router, username, password)
+    if error is not None:
+        result["error"] = error
+
+    return result
+
+
+def collect_one_router(
+    router,
+    username,
+    password,
+    enable_password,
+    commands,
+    logger,
+    max_attempts=3,
+    retry_delay=2,
+):
+    device = build_connection(
+        router, username, password, enable_password
+    )
+
     for attempt in range(1, max_attempts + 1):
+        logger.info(
+            "Collection attempt | host=%s attempt=%d/%d",
+            router["host"],
+            attempt,
+            max_attempts,
+        )
+
         try:
-            logger.info(
-                "Collection attempt | host=%s attempt=%d/%d",
-                router["host"],
-                attempt,
-                max_attempts)
-            output = collect_router_data(device, commands, logger)
-            return build_results(router, "success", attempt, data=output)
-
-        except NetmikoAuthenticationException as e:
-            logger.error(
-                "SSH connection failed | host=%s error=%s",
-                router["host"],
-                str(e)
+            output = collect_router_data(
+                device, commands, logger
             )
-            return build_results(router, "failed", attempt, error=str(e), error_type="authentication")
 
-        except NetmikoTimeoutException as e:
+        except NetmikoAuthenticationException as error:
             logger.error(
-                "SSH connection timed out | host=%s error=%s",
+                "Authentication failed | host=%s",
                 router["host"],
-                str(e)
             )
-            if attempt < max_attempts and "TCP connection to device failed" in str(e):
-                logger.info(
-                    "Retrying SSH connection | host=%s attempt=%d",
+            return build_result(
+                router, "failed", attempt,
+                error_type="AUTH_FAILED",
+                error=str(error),
+            )
+
+        except ReadTimeout as error:
+            if attempt < max_attempts:
+                logger.warning(
+                    "Read timeout; retrying | host=%s next_attempt=%d",
                     router["host"],
-                    attempt + 1
+                    attempt + 1,
                 )
                 sleep(retry_delay)
                 continue
-            else:
-                return build_results(router, "failed", attempt, error=str(e), error_type="connection_timeout")
 
-        except ReadTimeout as e:
-            logger.error(
-                "SSH read timeout | host=%s error=%s",
-                router["host"],
-                str(e)
+            return build_result(
+                router, "failed", attempt,
+                error_type="READ_TIMEOUT",
+                error=str(error),
             )
-            if attempt < max_attempts: 
-                logger.info(
-                    "Retrying SSH read | host=%s attempt=%d",
+
+        except NetmikoTimeoutException as error:
+            retryable = (
+                "TCP connection to device failed" in str(error)
+            )
+
+            if retryable and attempt < max_attempts:
+                logger.warning(
+                    "TCP connection failed; retrying | "
+                    "host=%s next_attempt=%d",
                     router["host"],
-                    attempt + 1
+                    attempt + 1,
                 )
                 sleep(retry_delay)
                 continue
-            else: 
-                return build_results(router,"failed", attempt, error=str(e), error_type="read_timeout")
 
-            
-def collect_all_routers(routers, username, password, commands, logger):
+            return build_result(
+                router, "failed", attempt,
+                error_type="CONNECTION_FAILED",
+                error=str(error),
+            )
+
+        except Exception as error:
+            logger.exception(
+                "Unexpected collector failure | host=%s",
+                router["host"],
+            )
+            return build_result(
+                router, "failed", attempt,
+                error_type="UNEXPECTED_ERROR",
+                error=str(error),
+            )
+
+        else:
+            return build_result(
+                router, "success", attempt, data=output
+            )
+
+    raise RuntimeError("Unexpected retry-loop exit")
+
+
+def collect_all_routers(
+    routers, username, password, enable_password,
+    commands, logger
+):
     results = []
+
     for router in routers:
-        result = collect_one_router(router, username, password, commands, logger)
+        result = collect_one_router(
+            router,
+            username,
+            password,
+            enable_password,
+            commands,
+            logger,
+        )
         results.append(result)
+
     return results
 
-def print_summary(results):
-    total_routers = len(results)
-    successful = sum(1 for r in results if r['status'] == 'success')
-    failed = sum(1 for r in results if r['status'] == 'failed')
-    retried_routers = sum(1 for r in results if r['attempt'] > 1)
-    total_retries = sum(r["attempt"] - 1 for r in results)
 
-    print("======= Summary ======")
-    print(f"Total routers: {total_routers}")
-    print(f"Successful: {successful}")
-    print(f"Failed: {failed}")
-    print(f"Retried Routers: {retried_routers}")
-    print(f"Total Retries: {total_retries}")
-    print("-----------------------")
+def save_private_json(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    fd = os.open(
+        path,
+        os.O_WRONLY | os.O_CREAT | os.O_TRUNC,
+        0o600,
+    )
+
+    try:
+        os.fchmod(fd, 0o600)
+
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
+            json.dump(data, file, indent=4)
+
+    except BaseException:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        raise
+
 
 def main():
     args = parse_arguments()
-    logger = configure_logging(BASE_DIR, verbose=args.verbose)
+    logger = configure_logging(
+        BASE_DIR, verbose=args.verbose
+    )
 
-    # Load router inventory
-    routers_file = BASE_DIR / "config" / "ssh_devices.json"
-    routers = load_json_file(routers_file)
+    routers = load_json_file(
+        BASE_DIR / "config" / "ssh_devices.json"
+    )
 
-    # Prompt for SSH credentials
-    username = args.username
-    password = getpass("Enter SSH password: ")
+    password = getpass("SSH password: ")
+    enable_password = getpass("Enable password: ")
 
-    # Define commands to collect
-    commands = [
-        "show version",
-        "show ip interface brief",
-        "show ip route summary",
-    ]
+    results = collect_all_routers(
+        routers,
+        args.username,
+        password,
+        enable_password,
+        COLLECTION_COMMANDS,
+        logger,
+    )
 
-    # Collect data from all routers
-    results = collect_all_routers(routers, username, password, commands, logger)
-
-    # Save results to a JSON file
     output_file = BASE_DIR / "output" / "router_data.json"
-    output_file.parent.mkdir(parents=True, exist_ok=True)
-    
-    with output_file.open("w", encoding="utf-8") as f:
-        json.dump(results, f, indent=4)
+    save_private_json(output_file, results)
 
-    logger.info("Data collection completed. Results saved to %s", output_file)
+    successful = sum(
+        r["status"] == "success" for r in results
+    )
 
-    print_summary(results)
+    retries = sum(
+        r["attempt"] - 1 for r in results
+    )
+
+    print(
+        f"Routers: {len(results)} | "
+        f"Success: {successful} | "
+        f"Failed: {len(results) - successful} | "
+        f"Retries: {retries}"
+    )
+    print(f"Raw report: {output_file}")
+
 
 if __name__ == "__main__":
     main()

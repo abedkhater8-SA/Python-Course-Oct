@@ -1,0 +1,102 @@
+[
+    {
+        "hostname": "R1",
+        "interface": "Ethernet0/0",
+        "missing_required": [
+            "description WAN-UPLINK"
+        ],
+        "forbidden_present": [],
+        "compliance_status": "DRIFT"
+    },
+    {
+        "hostname": "R1",
+        "interface": "Ethernet0/1",
+        "missing_required": [
+            "description INTERNAL-LAN"
+        ],
+        "forbidden_present": [
+            "shutdown"
+        ],
+        "compliance_status": "DRIFT"
+    },
+    {
+        "hostname": "R1",
+        "interface": "Ethernet0/2",
+        "missing_required": [],
+        "forbidden_present": [],
+        "compliance_status": "NO_BASELINE"
+    },
+    {
+        "hostname": "R1",
+        "interface": "Ethernet0/3",
+        "missing_required": [],
+        "forbidden_present": [],
+        "compliance_status": "NO_BASELINE"
+    },
+    {
+        "hostname": "R3",
+        "interface": "Ethernet0/0",
+        "missing_required": [],
+        "forbidden_present": [],
+        "compliance_status": "NO_BASELINE"
+    },
+    {
+        "hostname": "R3",
+        "interface": "Ethernet0/1",
+        "missing_required": [],
+        "forbidden_present": [],
+        "compliance_status": "NO_BASELINE"
+    },
+    {
+        "hostname": "R3",
+        "interface": "Ethernet0/2",
+        "missing_required": [],
+        "forbidden_present": [],
+        "compliance_status": "NO_BASELINE"
+    },
+    {
+        "hostname": "R3",
+        "interface": "Ethernet0/3",
+        "missing_required": [],
+        "forbidden_present": [],
+        "compliance_status": "NO_BASELINE"
+    },
+    {
+        "hostname": "R3",
+        "interface": "Loopback100",
+        "missing_required": [],
+        "forbidden_present": [],
+        "compliance_status": "NO_BASELINE"
+    },
+    {
+        "hostname": "DIST1",
+        "interface": null,
+        "missing_required": [],
+        "forbidden_present": [],
+        "compliance_status": "NO_DATA",
+        "detail": "CONNECTION_FAILED"
+    },
+    {
+        "hostname": "DIST2",
+        "interface": null,
+        "missing_required": [],
+        "forbidden_present": [],
+        "compliance_status": "NO_DATA",
+        "detail": "CONNECTION_FAILED"
+    },
+    {
+        "hostname": "R5",
+        "interface": null,
+        "missing_required": [],
+        "forbidden_present": [],
+        "compliance_status": "NO_DATA",
+        "detail": "AUTH_FAILED"
+    },
+    {
+        "hostname": "R2",
+        "interface": null,
+        "missing_required": [],
+        "forbidden_present": [],
+        "compliance_status": "NOT_IN_INVENTORY"
+    }
+]

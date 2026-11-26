@@ -1,0 +1,42 @@
+{
+    "R1": {
+        "Ethernet0/0": {
+            "required": [
+                "description WAN-UPLINK",
+                "ip address dhcp"
+            ],
+            "forbidden": [
+                "shutdown"
+            ]
+        },
+        "Ethernet0/1": {
+            "required": [
+                "description INTERNAL-LAN"
+            ],
+            "forbidden": [
+                "shutdown"
+            ]
+        }
+    },
+
+    "R2": {
+        "Ethernet0/0": {
+            "required": [
+                "description WAN-UPLINK",
+                "ip address dhcp"
+            ],
+            "forbidden": [
+                "shutdown"
+            ]
+        },
+        "Ethernet0/1": {
+            "required": [
+                "description INTERNAL-LAN"
+            ],
+            "forbidden": [
+                "shutdown"
+            ]
+        }
+    }
+
+}
