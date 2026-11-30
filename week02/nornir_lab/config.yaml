@@ -1,0 +1,6 @@
+inventory:
+  plugin: SimpleInventory
+  options:
+    host_file: nornir_lab/inventory/hosts.yaml
+    group_file: nornir_lab/inventory/groups.yaml
+    defaults_file: nornir_lab/inventory/defaults.yaml

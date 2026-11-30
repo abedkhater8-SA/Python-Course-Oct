@@ -1,0 +1,41 @@
+cat8k:
+  hostname: 10.100.100.13
+  groups:
+    - cisco
+  data:
+    site: HQ
+    role: edge
+
+R1: 
+  hostname: 10.100.100.11
+  groups:
+    - cisco
+  data:
+    site: HQ
+    role: edge
+
+Access:
+  hostname: 10.100.100.15
+  groups:
+    - cisco
+  data:
+    site: HQ
+    role: access
+
+Distribution:
+  hostname: 10.100.100.14
+  groups:
+    - cisco
+  data:
+    site: HQ
+    role: distribution
+  
+CSR-router:
+  hostname: 10.100.100.12
+  groups:
+    - cisco
+  data:
+    site: DR
+    role: edge
+
+
